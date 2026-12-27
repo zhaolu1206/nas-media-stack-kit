@@ -1,0 +1,157 @@
+# ==============================================================================
+# nas-media-stack-kit - Home NAS Local-Disk Hardlink Edition
+# 统一采用单卷硬链接布局：${DATA_ROOT} -> /data
+#   /data/torrents/{movies,tv}   <-- qBittorrent 下载目录
+#   /data/media/{movies,tv}      <-- Radarr / Sonarr 整理目录 & Jellyfin 媒体库
+#
+# 双模式支持（通过 .env 中的 COMPOSE_PROFILES 控制，由 install.sh 自动写入）：
+#   - 国内直连模式：COMPOSE_PROFILES=        （跳过 tg-media-bot）
+#   - 海外/代理模式：COMPOSE_PROFILES=tgbot  （启用 tg-media-bot）
+#
+# 安全提醒：
+#   1. WebUI 默认绑定 WEBUI_BIND_ADDR=127.0.0.1。
+#   2. 如通过 Cloudflare Tunnel / Nginx Proxy Manager / Caddy 反向代理访问，
+#      切勿在 qBittorrent 中勾选“绕过本地主机身份验证”（Bypass auth on localhost）。
+# ==============================================================================
+
+services:
+  jellyfin:
+    image: jellyfin/jellyfin:latest
+    container_name: jellyfin
+    user: "${PUID:-1000}:${PGID:-1000}"
+    environment:
+      - TZ=${TZ:-Asia/Shanghai}
+    volumes:
+      - ${CONFIG_ROOT:-./config}/jellyfin:/config
+      - ${DATA_ROOT:-./data}/media:/data/media:ro
+    ports:
+      - "${WEBUI_BIND_ADDR:-127.0.0.1}:${JELLYFIN_PORT:-8096}:8096"
+    restart: unless-stopped
+    networks:
+      - media-net
+
+  qbittorrent:
+    image: lscr.io/linuxserver/qbittorrent:latest
+    container_name: qbittorrent
+    environment:
+      - PUID=${PUID:-1000}
+      - PGID=${PGID:-1000}
+      - TZ=${TZ:-Asia/Shanghai}
+      - WEBUI_PORT=${QB_WEBUI_PORT:-8085}
+      - TORRENTING_PORT=${QB_BT_PORT:-6881}
+    volumes:
+      - ${CONFIG_ROOT:-./config}/qbittorrent:/config
+      - ${DATA_ROOT:-./data}:/data
+    ports:
+      - "${WEBUI_BIND_ADDR:-127.0.0.1}:${QB_WEBUI_PORT:-8085}:${QB_WEBUI_PORT:-8085}"
+      - "${QB_BT_PORT:-6881}:${QB_BT_PORT:-6881}"
+      - "${QB_BT_PORT:-6881}:${QB_BT_PORT:-6881}/udp"
+    restart: unless-stopped
+    networks:
+      - media-net
+
+  prowlarr:
+    image: lscr.io/linuxserver/prowlarr:latest
+    container_name: prowlarr
+    environment:
+      - PUID=${PUID:-1000}
+      - PGID=${PGID:-1000}
+      - TZ=${TZ:-Asia/Shanghai}
+      - HTTP_PROXY=${HTTP_PROXY:-}
+      - HTTPS_PROXY=${HTTPS_PROXY:-}
+      - NO_PROXY=${NO_PROXY:-localhost,127.0.0.1,jellyfin,qbittorrent,prowlarr,radarr,sonarr,bazarr,tg-media-bot}
+    volumes:
+      - ${CONFIG_ROOT:-./config}/prowlarr:/config
+    ports:
+      - "${WEBUI_BIND_ADDR:-127.0.0.1}:${PROWLARR_PORT:-9696}:9696"
+    restart: unless-stopped
+    networks:
+      - media-net
+
+  radarr:
+    image: lscr.io/linuxserver/radarr:latest
+    container_name: radarr
+    environment:
+      - PUID=${PUID:-1000}
+      - PGID=${PGID:-1000}
+      - TZ=${TZ:-Asia/Shanghai}
+      - HTTP_PROXY=${HTTP_PROXY:-}
+      - HTTPS_PROXY=${HTTPS_PROXY:-}
+      - NO_PROXY=${NO_PROXY:-localhost,127.0.0.1,jellyfin,qbittorrent,prowlarr,radarr,sonarr,bazarr,tg-media-bot}
+    volumes:
+      - ${CONFIG_ROOT:-./config}/radarr:/config
+      - ${DATA_ROOT:-./data}:/data
+    ports:
+      - "${WEBUI_BIND_ADDR:-127.0.0.1}:${RADARR_PORT:-7878}:7878"
+    restart: unless-stopped
+    networks:
+      - media-net
+
+  sonarr:
+    image: lscr.io/linuxserver/sonarr:latest
+    container_name: sonarr
+    environment:
+      - PUID=${PUID:-1000}
+      - PGID=${PGID:-1000}
+      - TZ=${TZ:-Asia/Shanghai}
+      - HTTP_PROXY=${HTTP_PROXY:-}
+      - HTTPS_PROXY=${HTTPS_PROXY:-}
+      - NO_PROXY=${NO_PROXY:-localhost,127.0.0.1,jellyfin,qbittorrent,prowlarr,radarr,sonarr,bazarr,tg-media-bot}
+    volumes:
+      - ${CONFIG_ROOT:-./config}/sonarr:/config
+      - ${DATA_ROOT:-./data}:/data
+    ports:
+      - "${WEBUI_BIND_ADDR:-127.0.0.1}:${SONARR_PORT:-8989}:8989"
+    restart: unless-stopped
+    networks:
+      - media-net
+
+  bazarr:
+    image: lscr.io/linuxserver/bazarr:latest
+    container_name: bazarr
+    environment:
+      - PUID=${PUID:-1000}
+      - PGID=${PGID:-1000}
+      - TZ=${TZ:-Asia/Shanghai}
+      - HTTP_PROXY=${HTTP_PROXY:-}
+      - HTTPS_PROXY=${HTTPS_PROXY:-}
+      - NO_PROXY=${NO_PROXY:-localhost,127.0.0.1,jellyfin,qbittorrent,prowlarr,radarr,sonarr,bazarr,tg-media-bot}
+    volumes:
+      - ${CONFIG_ROOT:-./config}/bazarr:/config
+      - ${DATA_ROOT:-./data}:/data
+    ports:
+      - "${WEBUI_BIND_ADDR:-127.0.0.1}:${BAZARR_PORT:-6767}:6767"
+    restart: unless-stopped
+    networks:
+      - media-net
+
+  tg-media-bot:
+    profiles: ["tgbot"]
+    build:
+      context: ./tg-bot
+      dockerfile: Dockerfile
+    container_name: tg-media-bot
+    env_file:
+      - .env
+    environment:
+      # 默认通过 Docker bridge 网络访问服务名；
+      # 如需 host 网络模式，可取消注释下方 network_mode 并在 .env 中改用 127.0.0.1
+      - RADARR_URL=${RADARR_URL:-http://radarr:7878}
+      - SONARR_URL=${SONARR_URL:-http://sonarr:8989}
+      - RADARR_ROOT_FOLDER=${RADARR_ROOT_FOLDER:-/data/media/movies}
+      - SONARR_ROOT_FOLDER=${SONARR_ROOT_FOLDER:-/data/media/tv}
+      - HTTP_PROXY=${HTTP_PROXY:-}
+      - HTTPS_PROXY=${HTTPS_PROXY:-}
+      - NO_PROXY=${NO_PROXY:-localhost,127.0.0.1,jellyfin,qbittorrent,prowlarr,radarr,sonarr,bazarr,tg-media-bot}
+    # network_mode: host
+    depends_on:
+      - radarr
+      - sonarr
+    restart: unless-stopped
+    networks:
+      - media-net
+
+networks:
+  media-net:
+    name: media-net
+    driver: bridge

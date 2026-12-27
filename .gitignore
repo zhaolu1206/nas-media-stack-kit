@@ -1,0 +1,36 @@
+# Secrets & environment files
+.env
+*.env
+!.env.example
+
+# Service configs containing API keys, passwords, or session cookies
+config/
+config.xml
+qBittorrent.conf
+*.cookies
+cookies.txt
+
+# Local media, torrent, and runtime data directories
+data/
+downloads/
+torrents/
+media/
+logs/
+
+# Logs, locks, and temp files
+*.log
+*.lock
+*.tmp
+*.part
+*.!qB
+*.state
+*.cooldown
+
+# Python cache
+__pycache__/
+*.py[cod]
+.venv/
+
+# OS metadata
+.DS_Store
+Thumbs.db
