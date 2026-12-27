@@ -1,6 +1,15 @@
 # nas-media-stack-kit
 
-一套面向**家庭 NAS 与本地大硬盘 Linux 主机**（Synology 群晖、QNAP 威联通、Unraid、TrueNAS、Ubuntu/Debian）的全自动私有影院开源部署套件。
+**NAS 自带影院管“怎么播”，这套管“片子怎么自动来”。**
+
+一套面向**家庭 NAS 与本地大硬盘 Linux 主机**（Synology 群晖、QNAP 威联通、Unraid、TrueNAS、Ubuntu/Debian）的全自动私有影院开源部署套件：点一次片名，剩下的找资源、下载、改名归类、补简体中文字幕、进媒体库，全部自动完成；追剧只订一次，新集出来自己下好、自己配好字幕，打开 Jellyfin 就能看。
+
+适合谁：
+- **追剧党**：Sonarr 订整季或单季，新集自动拉取，不用每周手动找更新。
+- **字幕党**：Bazarr 自动从 `assrt` / 内嵌 / `opensubtitlescom` / `subdl` 四个来源补简体中文，下载完字幕就位。
+- **大片库**：单卷硬链接布局，保种和播放共用同一份文件，零双倍占用；自动改名归类，Jellyfin 刮削不翻车。
+
+不适合谁：只看本地存货、偶尔手动下几部的人，用 NAS 自带影院系统就够了，不必装这套。
 
 内置**单脚本双模式交互向导（`install.sh`）**：
 - **`[1] 国内直连模式`**：不启用 Telegram Bot（通过 Docker Compose `profiles: ["tgbot"]` 自动跳过），用 Radarr/Sonarr WebUI、**LunaSea** 手机 App 与浏览器扩展直接点片追剧。
